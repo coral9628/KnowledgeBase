@@ -26,6 +26,8 @@ export type Item = {
   markers: {id: string, text: string, ms: number}[]
   segments: Segment[]
   hit?: Segment
+  matchType?: 'full' | 'keywords' | 'partial'
+  matchTerms?: string[]
 }
 export type Source = Segment & {
   number: number

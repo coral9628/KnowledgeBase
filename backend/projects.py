@@ -112,6 +112,9 @@ def add_event(request: Request, project_id: str, body: EventInput):
             f"{project['name']} · {occurred} · {body.type}\n\n{body.summary}"
             + (f"\n\n编号 {body.reference}" if body.reference else "")))
         lib.save(record)
+        if request.app.state.auto_tagging:
+            from .taxonomy import run_tagging
+            request.app.state.pool.submit(run_tagging, lib, record["id"], record["version"])
         sources.append({"itemId": record["id"], "version": record["version"], "title": record["title"]})
         project["events"].append({"id": uuid4().hex, "title": body.title, "type": body.type,
                                   "occurred": occurred, "summary": body.summary,

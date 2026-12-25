@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { useRouter, useRoute } from 'vue-router'
 import { PlusOutlined, SearchOutlined, FileTextOutlined, AudioOutlined, VideoCameraOutlined } from '@ant-design/icons-vue'
 import { api, notify, type Item, type Page } from './api'
 import { useLibrary } from './store'
+import HighlightText from './HighlightText.vue'
+import OverflowTitle from './OverflowTitle.vue'
 
 const store = useLibrary()
 const router = useRouter()
@@ -14,22 +16,29 @@ const folderUpload = ref<HTMLInputElement>()
 const supported = new Set(['txt', 'md', 'pdf', 'docx', 'mp3', 'wav', 'mp4'])
 const rows = ref<Item[]>([])
 const total = ref(0)
+const matchCounts = ref({ full: 0, keywords: 0, partial: 0 })
 const tags = ref<string[]>([])
 const loading = ref(false)
 const keyword = ref(String(route.query.q || ''))
 const columns = [
-  { title: '序号', key: 'index', width: 64 },
-  { title: '标题', key: 'title' },
+  { title: '序号', key: 'index', width: 100 },
+  { title: '标题', key: 'title', width: 400 },
   { title: '文档类型', key: 'kind', width: 100 },
   { title: '状态', key: 'status', width: 100 },
-  { title: '更新时间', key: 'updated', width: 178 },
+  { title: '更新时间', key: 'updated' , width: 200},
   { title: '操作', key: 'actions', width: 158 }
 ]
 const labels = { document: '文档', audio: '音频', video: '视频' }
 const states: Record<string, string> = { uploading: '上传中', waiting: '等待中', processing: '处理中',
   completed: '已完成', duplicate: '已存在', failed: '处理失败', preview: '仅可预览' }
 
+function usage(event: 'view' | 'filter') {
+  void api('/curation/tags/filter-use', 'POST', { event }).catch(() => {})
+}
+onMounted(() => usage('view'))
+
 function filter(key: string, value: string | number) {
+  if (key === 'tag' && value) usage('filter')
   router.replace({ query: { ...route.query, page: '1', [key]: String(value || '') } })
 }
 let searchTimer: number
@@ -45,10 +54,11 @@ watch([() => route.query, () => store.revision], async ([query], _, clean) => {
   const params = new URLSearchParams()
   for (const key of ['q', 'kind', 'tag', 'page']) if (query[key]) params.set(key, String(query[key]))
   try {
-    const [result, available] = await Promise.all([api<Page<Item>>('/items?' + params), api<string[]>('/tags')])
+    const [result, available] = await Promise.all([api<Page<Item> & {matchCounts?: {full: number, keywords: number, partial: number}}>('/items?' + params), api<string[]>('/tags')])
     if (stale) return
     rows.value = result.items
     total.value = result.total
+    matchCounts.value = result.matchCounts || { full: 0, keywords: 0, partial: 0 }
     tags.value = available
     const page = Math.max(1, Math.ceil(total.value / 20))
     if (Number(query.page) > page) filter('page', page)
@@ -115,6 +125,9 @@ function open(item: Item) {
         <a-select-option v-for="tag in tags" :key="tag" :value="tag">{{ tag }}</a-select-option>
       </a-select>
     </div>
+    <p v-if="route.query.q && total && !matchCounts.full && !loading" class="search-notice" role="status">
+      未找到完整匹配，以下为关键词或部分匹配结果。
+    </p>
     <div v-if="store.jobs.length" class="jobs">
       <div v-for="job in store.jobs" :key="job.id" class="job">
         <span>{{ job.relativePath || job.filename }}</span><a-tag :color="job.status === 'failed' ? 'error' : 'default'">{{ states[job.status] }}</a-tag>
@@ -139,10 +152,10 @@ function open(item: Item) {
             <template v-else-if="column.key === 'title'">
               <div class="item-title">
                 <AudioOutlined v-if="record.kind === 'audio'" /><VideoCameraOutlined v-else-if="record.kind === 'video'" /><FileTextOutlined v-else />
-                <span :title="record.title">{{ record.title }}</span>
+                <OverflowTitle :text="record.title" :query="record.matchTerms?.join(' ') || String(route.query.q || '')" />
               </div>
-              <div v-if="record.hit" class="snippet">{{ record.hit.label }} · {{ record.hit.text }}</div>
-              <a-tag v-for="tag in record.tags" :key="tag">{{ tag }}</a-tag>
+              <div v-if="record.hit" class="snippet"><span class="match-label">{{ record.matchType === 'full' ? '完整匹配' : record.matchType === 'keywords' ? '关键词匹配' : '部分匹配' }}</span> · {{ record.hit.label }} · <HighlightText :text="record.hit.text" :query="record.matchTerms?.join(' ') || String(route.query.q || '')" /></div>
+              <a-tag v-for="tag in record.tags" :key="tag"><HighlightText :text="tag" :query="record.matchTerms?.join(' ') || String(route.query.q || '')" /></a-tag>
             </template>
             <template v-else-if="column.key === 'kind'">{{ record.format === 'note' ? '笔记' : record.format.toUpperCase() }}</template>
             <a-tag v-else-if="column.key === 'status'" :color="record.status === 'completed' ? 'success' : 'default'">{{ states[record.status] }}</a-tag>

@@ -12,6 +12,8 @@ from typing import Annotated
 
 from .documents import DOCUMENTS, MEDIA, make_segments, parse
 from .storage import now, summary
+from . import taxonomy
+from .search import match_details
 
 
 router = APIRouter()
@@ -59,9 +61,14 @@ def items(request: Request, q: str = "", kind: str = "", tag: str = "", page: in
                     if (not kind or item["kind"] == kind) and (not tag or tag in item["tags"])}
         hits = {}
         if q.strip():
-            for key, segment in lib.index.search(q, selected):
-                hits.setdefault(key, segment)
-            ordered = list(hits)
+            ranked = lib.index.search(q, selected)
+            priority = {"full": 0, "keywords": 1, "partial": 2}
+            for key, segment in ranked:
+                tier, words = match_details(q, segment["text"])
+                previous = hits.get(key)
+                if previous is None or priority[tier] < priority[previous["tier"]]:
+                    hits[key] = {"segment": segment, "tier": tier, "words": words}
+            ordered = sorted(hits, key=lambda key: priority[hits[key]["tier"]])
         else:
             ordered = sorted(selected, key=lambda key: (selected[key]["updated"], key), reverse=True)
         start = (max(1, page) - 1) * 20
@@ -69,18 +76,30 @@ def items(request: Request, q: str = "", kind: str = "", tag: str = "", page: in
         for key in ordered[start:start + 20]:
             row = summary(selected[key])
             if key in hits:
-                segment = hits[key]
-                position = max(0, segment["text"].casefold().find(q.strip().casefold()) - 28)
-                row["hit"] = {**segment, "text": segment["text"][position:position + 110]}
+                hit = hits[key]
+                segment = hit["segment"]
+                text = segment["text"]
+                folded = text.casefold()
+                positions = [folded.find(word) for word in hit["words"] if word in folded]
+                position = max(0, min(positions, default=0) - 28)
+                row["hit"] = {**segment, "text": text[position:position + 110]}
+                row["matchType"] = hit["tier"]
+                _, title_words = match_details(q, " ".join([selected[key]["title"], *selected[key]["tags"]]))
+                row["matchTerms"] = list(dict.fromkeys([*hit["words"], *title_words]))
             rows.append(row)
-        return {"items": rows, "total": len(ordered)}
+        counts = {tier: sum(hit["tier"] == tier for hit in hits.values())
+                  for tier in ("full", "keywords", "partial")}
+        return {"items": rows, "total": len(ordered), "matchCounts": counts}
 
 
 @router.post("/notes", status_code=201)
 def new_note(request: Request, body: Note):
     lib = request.app.state.lib
-    return lib.save(lib.create(body.title, "note", "document", list(dict.fromkeys(body.tags)),
+    item = lib.save(lib.create(body.title, "note", "document", list(dict.fromkeys(body.tags)),
                                content=body.content))
+    if request.app.state.auto_tagging:
+        request.app.state.pool.submit(taxonomy.run_tagging, lib, item["id"], item["version"])
+    return item
 
 
 @router.get("/items/{item_id}")
@@ -97,6 +116,8 @@ def edit(request: Request, item_id: str, body: Edit):
             raise HTTPException(422, "只允许修改笔记正文")
         changes = body.model_dump(exclude_none=True)
         changes.update(version=body.version + 1, tags=list(dict.fromkeys(body.tags)))
+        taxonomy.feedback(lib, current, changes["tags"])
+        changes["personalTags"] = taxonomy.personal_tags(changes["tags"])
         return lib.save({**current, **changes})
 
 
@@ -155,7 +176,7 @@ def remove_marker(request: Request, item_id: str, marker_id: str, version: int):
     return update_marker(request.app.state.lib, item_id, version, marker_id)
 
 
-def process(lib, job_id):
+def process(lib, job_id, app_state=None):
     with lib.lock:
         job = lib.jobs[job_id]
         job.update(status="processing")
@@ -181,6 +202,8 @@ def process(lib, job_id):
                 shutil.copyfile(path, directory / "original")
                 lib.save(item)
                 job.update(status="completed", itemId=item["id"])
+                if app_state and app_state.auto_tagging:
+                    app_state.pool.submit(taxonomy.run_tagging, lib, item["id"], item["version"])
             lib.save_job(job)
             path.unlink(missing_ok=True)
     except Exception as error:
@@ -224,7 +247,7 @@ def upload(request: Request, file: UploadFile, relativePath: str = Form(default=
            "status": "waiting", "message": "", "created": now(), "relativePath": relativePath or name}
     with lib.lock:
         lib.save_job(job)
-        request.app.state.pool.submit(process, lib, job_id)
+        request.app.state.pool.submit(process, lib, job_id, request.app.state)
         return dict(job)
 
 
@@ -252,5 +275,5 @@ def retry(request: Request, job_id: str):
             raise HTTPException(409, "该任务无法重试，请重新导入")
         job.update(status="waiting", message="")
         lib.save_job(job)
-        request.app.state.pool.submit(process, lib, job_id)
+        request.app.state.pool.submit(process, lib, job_id, request.app.state)
         return dict(job)

@@ -73,3 +73,20 @@ class Index:
             if query in self.segments[key]["text"].casefold():
                 scores[key] += 4
         return [(key[0], self.segments[key]) for key, _ in scores.most_common()]
+
+
+def match_details(query, text):
+    query = query.strip().casefold()
+    value = text.casefold()
+    primary = {word for word in jieba.lcut(query) if word.strip() and word not in STOP
+               and re.search(r"\w", word) and (len(word) > 1 or len(query) == 1)}
+    if not primary:
+        primary = terms(query)
+    matched = sorted((word for word in terms(query) | primary
+                      if word in value and (len(word) > 1 or len(query) == 1)),
+                     key=lambda word: (-len(word), word))
+    if query and query in value:
+        return "full", [query, *[word for word in matched if word != query]]
+    if primary and all(word in value for word in primary):
+        return "keywords", matched
+    return "partial", matched

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { BookOutlined, FolderOutlined, MessageOutlined, MenuFoldOutlined, MenuUnfoldOutlined, PlusOutlined } from '@ant-design/icons-vue'
+import { BookOutlined, AuditOutlined, FolderOutlined, MessageOutlined, MenuFoldOutlined, MenuUnfoldOutlined, PlusOutlined } from '@ant-design/icons-vue'
 import { useLibrary } from './store'
 import { api, notify } from './api'
 
@@ -38,11 +38,14 @@ async function remove(id: string) {
           </a-button>
         </div>
         <nav aria-label="主导航">
-          <RouterLink to="/library" :class="{ selected: !route.path.startsWith('/ask') && !route.path.startsWith('/projects') }" title="个人知识库">
+          <RouterLink to="/library" :class="{ selected: !route.path.startsWith('/ask') && !route.path.startsWith('/projects') && !route.path.startsWith('/curation') }" title="个人知识库">
             <BookOutlined /><span v-if="!collapsed">个人知识库</span>
           </RouterLink>
           <RouterLink to="/projects" :class="{ selected: route.path.startsWith('/projects') }" title="项目历史">
             <FolderOutlined /><span v-if="!collapsed">项目历史</span>
+          </RouterLink>
+          <RouterLink to="/curation" :class="{ selected: route.path.startsWith('/curation') }" title="知识整理">
+            <AuditOutlined /><span v-if="!collapsed">知识整理</span>
           </RouterLink>
           <RouterLink to="/ask" :class="{ selected: route.path.startsWith('/ask') }" title="知识问答">
             <MessageOutlined /><span v-if="!collapsed">知识问答</span>

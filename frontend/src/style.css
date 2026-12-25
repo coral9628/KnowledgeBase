@@ -214,3 +214,68 @@ footer { border-top: 0; padding: 18px 0; }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 aside.collapsed .brand .brand-mark { display: grid; }
+.curation-page { overflow: auto; padding-bottom: 24px; }
+.curation-toolbar, .curation-card-header, .curation-actions {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.curation-toolbar { margin: 24px 0 8px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #f7f7f9; }
+.curation-toolbar label { margin-left: auto; }
+.curation-help { color: var(--muted); margin: 8px 0 16px; }
+.curation-card { border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+.curation-card-header { color: var(--muted); }
+.curation-docs { display: grid; gap: 5px; margin: 12px 0; overflow-wrap: anywhere; }
+.curation-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+.curation-compare section, .curation-diff { background: #f6f6f8; padding: 12px; border-radius: 10px; }
+.curation-compare h3 { font-weight: 600; margin-bottom: 8px; }
+.curation-compare pre, .curation-diff { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 45vh; overflow: auto; }
+.curation-actions { justify-content: flex-end; margin-top: 16px; }
+@media (max-width: 640px) { .curation-compare { grid-template-columns: 1fr; } }
+.tag-advisor { margin-top: 24px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: #f7f7f9; }
+.tag-advisor h2, .curation-section-title { font-size: 19px; font-weight: 650; color: var(--ink); }
+.tag-advisor p { color: var(--muted); margin: 8px 0; }
+.tag-advisor-controls { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.tag-advisor-controls .ant-select { width: min(400px, 100%); }
+.tag-suggestion { background: white; border-radius: 12px; padding: 14px; margin-top: 14px; }
+.curation-section-title { margin-top: 24px; }
+.curation-section-title + .curation-toolbar { margin-top: 10px; }
+.tag-advisor details { margin-top: 10px; }
+.tag-advisor summary { cursor: pointer; color: var(--accent); }
+.curation-secondary { margin-top: 24px; padding: 14px 0; border-top: 1px solid var(--line); }
+.curation-secondary > summary { cursor: pointer; color: var(--muted); font-weight: 600; width: fit-content; }
+.curation-secondary > p { color: var(--muted); margin: 4px 0 0 18px; font-size: 13px; }
+.curation-secondary .tag-advisor { margin-top: 12px; }
+.table .item-title { max-width: 280px; min-width: 0; }
+.table .item-title > .anticon { flex: none; }
+.table .item-title .title-text {
+  display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.search-highlight { background: #ffe58f; color: #493300; border-radius: 3px; padding: 0 1px; }
+.table .item-title .title-content {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.search-notice { color: var(--muted); margin: 0 0 12px; font-size: 13px; }
+.match-label { color: #0066cc; font-weight: 600; }
+
+/* Overlay-style scrollbars: reveal the thumb while hovering the scroll area. */
+*::-webkit-scrollbar { width: 6px; height: 6px; }
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner { background: transparent; }
+*::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }
+*:hover::-webkit-scrollbar-thumb,
+*:focus-visible::-webkit-scrollbar-thumb { background: #85858b80; }
+*:hover::-webkit-scrollbar-thumb:hover { background: #707078b0; }
+*::-webkit-scrollbar-button { display: none; }
+
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  *:hover, *:focus-visible { scrollbar-color: #85858b80 transparent; }
+}
+/* Keep the title column fixed; the updated-time column absorbs spare table width. */
+.table .ant-table-thead > tr > th:nth-child(2),
+.table .ant-table-tbody > tr > td:nth-child(2) {
+  width: 280px;
+  max-width: 280px;
+  overflow: hidden;
+}
+.table td:nth-child(2) .item-title { max-width: 100%; }
+.table td:nth-child(2) .snippet { max-width: 100%; }

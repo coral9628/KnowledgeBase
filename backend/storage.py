@@ -33,6 +33,7 @@ class Library:
     def __init__(self, root: Path):
         self.root = root
         self.lock = RLock()
+        self.on_change = None
         self.index = Index()
         self.items = {}
         self.answers = {}
@@ -92,6 +93,8 @@ class Library:
             write(directory / "current.json", item)
             self.items[item["id"]] = item
             self.index.replace(item)
+            if self.on_change:
+                self.on_change(item["id"])
             return item
 
     def create(self, title, fmt, kind, tags, **kwargs):
@@ -128,3 +131,5 @@ class Library:
             self.items.pop(item_id)
             self.index.remove(item_id)
             self.finish_delete(item_id)
+            if self.on_change:
+                self.on_change(item_id)
