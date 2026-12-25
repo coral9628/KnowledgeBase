@@ -8,3 +8,5 @@ __pycache__/
 *.log
 .env
 test-results/
+
+.venv-mac/
