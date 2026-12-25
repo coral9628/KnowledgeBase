@@ -109,6 +109,7 @@ async function changeMarker(removeId?: string) {
       <div v-if="isNote && content" class="note-preview" v-html="markdown.render(content)" />
     </a-form>
     <template v-else-if="item">
+      <p v-if="item.sourcePath" class="snippet" :title="item.sourcePath">导入路径 · {{ item.sourcePath }}</p>
       <div class="tags"><a-tag v-for="tag in item.tags" :key="tag">{{ tag }}</a-tag></div>
       <Preview :item="item" :segment="String(route.query.segment || '')" editing
         @mark="openMarker" @edit="(id: string) => openMarker(0,id)" @remove="changeMarker" />

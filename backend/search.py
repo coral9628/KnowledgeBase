@@ -38,7 +38,7 @@ class Index:
     def replace(self, item):
         self.remove(item["id"])
         entries = [*item["segments"], {"id": "meta", "kind": "meta", "label": "资料信息",
-                   "text": " ".join([item["title"], *item["tags"]])}]
+                   "text": " ".join([item["title"], *item["tags"], item.get("sourcePath", "")])}]
         keys = []
         for segment in entries:
             key = (item["id"], segment["id"])

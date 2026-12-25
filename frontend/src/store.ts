@@ -46,10 +46,11 @@ export const useLibrary = defineStore('library', () => {
   async function upload(files: File[]) {
     for (const file of files) {
       const id = crypto.randomUUID()
-      jobs.value.unshift({ id, filename: file.name, status: 'uploading', message: '' })
+      jobs.value.unshift({ id, filename: file.name, relativePath: file.webkitRelativePath || undefined, status: 'uploading', message: '' })
       const job = jobs.value.find(j => j.id === id)!
       const form = new FormData()
       form.append('file', file)
+      if (file.webkitRelativePath) form.append('relativePath', file.webkitRelativePath)
       try {
         Object.assign(job, await api<Job>('/imports', 'POST', form))
         void track(job)

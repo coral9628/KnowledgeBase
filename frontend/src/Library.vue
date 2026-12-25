@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { message } from 'ant-design-vue'
 import { useRouter, useRoute } from 'vue-router'
 import { PlusOutlined, SearchOutlined, FileTextOutlined, AudioOutlined, VideoCameraOutlined } from '@ant-design/icons-vue'
 import { api, notify, type Item, type Page } from './api'
@@ -9,6 +10,8 @@ const store = useLibrary()
 const router = useRouter()
 const route = useRoute()
 const upload = ref<HTMLInputElement>()
+const folderUpload = ref<HTMLInputElement>()
+const supported = new Set(['txt', 'md', 'pdf', 'docx', 'mp3', 'wav', 'mp4'])
 const rows = ref<Item[]>([])
 const total = ref(0)
 const tags = ref<string[]>([])
@@ -53,6 +56,17 @@ watch([() => route.query, () => store.revision], async ([query], _, clean) => {
   finally { if (!stale) loading.value = false }
 }, { immediate: true })
 
+function chooseFolder() {
+  const files = Array.from(folderUpload.value?.files || [])
+  if (folderUpload.value) folderUpload.value.value = ''
+  if (!files.length) return
+  const accepted = files.filter(file => supported.has(file.name.match(/\.([^.]+)$/)?.[1].toLowerCase() || ''))
+  const skipped = files.length - accepted.length
+  if (skipped) void message.info('已跳过 ' + skipped + ' 个不支持的文件')
+  if (!accepted.length) return
+  void store.upload(accepted)
+}
+
 function choose() {
   const files = Array.from(upload.value?.files || [])
   if (upload.value) upload.value.value = ''
@@ -74,16 +88,18 @@ function open(item: Item) {
 <template>
   <section class="page library">
     <header class="page-header">
-      <h1>个人知识库</h1>
+      <div class="page-heading"><div class="eyebrow">知识工作台</div><h1>个人知识库</h1><p>整理资料，搜索内容并追溯知识来源。</p></div>
       <a-dropdown :trigger="['click']" placement="bottomRight">
-        <a-button><PlusOutlined />添加知识</a-button>
+        <a-button type="primary" class="primary-add"><PlusOutlined />添加知识</a-button>
         <template #overlay>
           <a-menu>
             <a-menu-item key="note" @click="router.push('/notes/new')">新建笔记</a-menu-item>
             <a-menu-item key="import" @click="upload?.click()">本地上传</a-menu-item>
+            <a-menu-item key="folder" @click="folderUpload?.click()">选择文件夹</a-menu-item>
           </a-menu>
         </template>
       </a-dropdown>
+      <input ref="folderUpload" type="file" multiple webkitdirectory hidden @change="chooseFolder">
       <input ref="upload" type="file" multiple hidden accept=".txt,.md,.pdf,.docx,.mp3,.wav,.mp4" @change="choose">
     </header>
     <div class="toolbar">
@@ -101,7 +117,7 @@ function open(item: Item) {
     </div>
     <div v-if="store.jobs.length" class="jobs">
       <div v-for="job in store.jobs" :key="job.id" class="job">
-        <span>{{ job.filename }}</span><a-tag :color="job.status === 'failed' ? 'error' : 'default'">{{ states[job.status] }}</a-tag>
+        <span>{{ job.relativePath || job.filename }}</span><a-tag :color="job.status === 'failed' ? 'error' : 'default'">{{ states[job.status] }}</a-tag>
         <span>{{ job.message }}</span>
         <a-button v-if="job.itemId" type="link" @click="router.push('/items/' + job.itemId)">打开</a-button>
         <a-button v-if="job.status === 'failed'" type="link" @click="store.retry(job)">重试</a-button>
@@ -111,11 +127,11 @@ function open(item: Item) {
     <div v-if="!loading && !rows.length" class="empty">
       <a-empty :description="route.query.q || route.query.kind || route.query.tag ? '未找到匹配的资料' : '还没有资料'">
         <a-button v-if="route.query.q || route.query.kind || route.query.tag" @click="keyword = ''; router.replace('/library')">清除筛选</a-button>
-        <a-space v-else><a-button @click="router.push('/notes/new')">新建笔记</a-button><a-button @click="upload?.click()">本地上传</a-button></a-space>
+        <a-space v-else><a-button @click="router.push('/notes/new')">新建笔记</a-button><a-button @click="upload?.click()">本地上传</a-button><a-button @click="folderUpload?.click()">选择文件夹</a-button></a-space>
       </a-empty>
     </div>
     <template v-else>
-      <div class="table">
+      <div class="table" aria-label="资料列表">
         <a-table :columns="columns" :data-source="rows" row-key="id" :loading="loading" :pagination="false"
           :custom-row="(row: Item) => ({ onClick: () => open(row), style: {cursor:'pointer'} })">
           <template #bodyCell="{ column, record, index }">

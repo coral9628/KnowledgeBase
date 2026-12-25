@@ -20,6 +20,7 @@ export type Item = {
   tags: string[]
   updated: string
   status: string
+  sourcePath?: string
   content?: string
   remark: string
   markers: {id: string, text: string, ms: number}[]
@@ -47,6 +48,7 @@ export type Answer = {
 export type Job = {
   id: string
   filename: string
+  relativePath?: string
   status: string
   message: string
   itemId?: string

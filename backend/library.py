@@ -5,7 +5,7 @@ from pathlib import Path
 import shutil
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from typing import Annotated
@@ -171,7 +171,8 @@ def process(lib, job_id):
                 job.update(status="duplicate", itemId=existing["id"], message="该文件已存在")
             else:
                 item = lib.create(job["filename"], fmt, MEDIA.get(fmt, "document"), [],
-                                  filename=job["filename"], duration=duration, digest=job["digest"])
+                                  filename=job["filename"], duration=duration, digest=job["digest"],
+                                  sourcePath=job.get("relativePath", job["filename"]))
                 if not blocks and fmt in DOCUMENTS:
                     item["status"] = "preview"
                 item["segments"] = make_segments(item, blocks)
@@ -189,9 +190,15 @@ def process(lib, job_id):
 
 
 @router.post("/imports", status_code=202)
-def upload(request: Request, file: UploadFile):
+def upload(request: Request, file: UploadFile, relativePath: str = Form(default="")):
     lib = request.app.state.lib
     name = Path(file.filename or "").name
+    if relativePath:
+        parts = relativePath.replace("\\", "/").split("/")
+        if (len(relativePath) > 1024 or any(part in ("", ".", "..") for part in parts)
+                or parts[-1] != name or any(ord(char) < 32 for char in relativePath)):
+            raise HTTPException(422, "文件相对路径无效")
+        relativePath = "/".join(parts)
     fmt = Path(name).suffix.lower().lstrip(".")
     if fmt not in DOCUMENTS and fmt not in MEDIA:
         raise HTTPException(415, "支持 TXT、MD、PDF、DOCX、MP3、WAV、MP4")
@@ -214,7 +221,7 @@ def upload(request: Request, file: UploadFile):
         path.unlink(missing_ok=True)
         raise
     job = {"id": job_id, "filename": name, "digest": digest.hexdigest(), "format": fmt,
-           "status": "waiting", "message": "", "created": now()}
+           "status": "waiting", "message": "", "created": now(), "relativePath": relativePath or name}
     with lib.lock:
         lib.save_job(job)
         request.app.state.pool.submit(process, lib, job_id)

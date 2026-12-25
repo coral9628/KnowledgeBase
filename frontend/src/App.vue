@@ -9,8 +9,8 @@ const store = useLibrary()
 const route = useRoute()
 const router = useRouter()
 const collapsed = ref(false)
-const theme = { token: { colorPrimary: '#333FFF', colorLink: '#333FFF', colorText: '#101828',
-  colorTextSecondary: '#737585', colorBorder: '#DCDCE0', borderRadius: 8 } }
+const theme = { token: { colorPrimary: '#0071E3', colorLink: '#0066CC', colorText: '#1D1D1F',
+  colorTextSecondary: '#63636B', colorBorder: '#D2D2D7', borderRadius: 10 } }
 
 onMounted(() => {
   store.restore().catch(notify)
@@ -31,13 +31,13 @@ async function remove(id: string) {
     <div class="shell">
       <aside :class="{ collapsed }">
         <div class="brand">
-          <BookOutlined />
-          <strong v-if="!collapsed">个人知识库</strong>
+          <span class="brand-mark"><BookOutlined /></span>
+          <strong v-if="!collapsed">知识工作台</strong>
           <a-button type="text" aria-label="收起或展开侧栏" @click="collapsed = !collapsed">
             <MenuUnfoldOutlined v-if="collapsed" /><MenuFoldOutlined v-else />
           </a-button>
         </div>
-        <nav>
+        <nav aria-label="主导航">
           <RouterLink to="/library" :class="{ selected: !route.path.startsWith('/ask') && !route.path.startsWith('/projects') }" title="个人知识库">
             <BookOutlined /><span v-if="!collapsed">个人知识库</span>
           </RouterLink>
